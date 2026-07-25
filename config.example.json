@@ -14,5 +14,8 @@
   "http_api_key": "xinchen",
   "admin_password": "xinchen",
   "system_prompt": null,
-  "split_prompt": null
+  "split_prompt": null,
+  "search_engine": "model",
+  "youcom_api_key": "",
+  "youcom_max_results": 10
 }

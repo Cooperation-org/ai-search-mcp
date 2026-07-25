@@ -1,5 +1,6 @@
 use crate::config::AIConfig;
 use crate::error::{AISearchError, Result};
+use crate::youcom::YoucomClient;
 use chrono::Local;
 use futures::StreamExt;
 use once_cell::sync::Lazy;
@@ -58,6 +59,8 @@ struct Delta {
 pub struct AIClient {
     config: AIConfig,
     client: Client,
+    #[allow(dead_code)]
+    youcom_client: Option<YoucomClient>,
 }
 
 impl AIClient {
@@ -69,8 +72,17 @@ impl AIClient {
             .http2_keep_alive_interval(Duration::from_secs(30))  // HTTP/2 keepalive 30秒
             .http2_keep_alive_timeout(Duration::from_secs(10))  // HTTP/2 keepalive 超时10秒
             .build()?;
-        
-        Ok(Self { config, client })
+
+        let youcom_client = if config.search_engine == "youcom" {
+            Some(YoucomClient::new(
+                config.youcom_api_key.clone().unwrap_or_default(),
+                config.youcom_max_results,
+            )?)
+        } else {
+            None
+        };
+
+        Ok(Self { config, client, youcom_client })
     }
     
     /// 处理 HTTP 错误响应，区分用户错误和服务器错误
@@ -105,6 +117,13 @@ impl AIClient {
     }
     
     pub async fn search(&self, query: &str) -> Result<String> {
+        // Route to You.com Search API when configured
+        if self.config.search_engine == "youcom" {
+            if let Some(ref youcom) = self.youcom_client {
+                info!("You.com 直接搜索: {}", query);
+                return youcom.search(query).await;
+            }
+        }
         self.search_with_progress(query, None).await
     }
     
@@ -113,6 +132,14 @@ impl AIClient {
         query: &str,
         tx: Option<tokio::sync::mpsc::Sender<std::result::Result<axum::response::sse::Event, std::convert::Infallible>>>,
     ) -> Result<String> {
+        // Route to You.com Search API when configured
+        if self.config.search_engine == "youcom" {
+            if let Some(ref youcom) = self.youcom_client {
+                info!("You.com 直接搜索: {}", query);
+                return youcom.search(query).await;
+            }
+        }
+
         let is_sub_query = query.starts_with("[SUB_QUERY]");
         
         if is_sub_query {

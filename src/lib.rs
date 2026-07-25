@@ -15,6 +15,7 @@ pub mod http_server;
 pub mod mcp_sse;
 pub mod mcp_handler;
 pub mod daemon;
+pub mod youcom;
 
 // 重新导出常用类型
 pub use client::AIClient;

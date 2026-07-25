@@ -68,7 +68,10 @@ http://localhost:11000/config
   "analysis_retry_count": 1,
   "search_retry_count": 0,
   "log_level": "INFO",
-  "max_query_plan": 10
+  "max_query_plan": 10,
+  "search_engine": "model",
+  "youcom_api_key": "",
+  "youcom_max_results": 10
 }
 ```
 
@@ -213,6 +216,9 @@ ai-search-mcp --http --port 11000
 | `analysis_retry_count` | ❌ | `1` | 分析重试次数 |
 | `search_retry_count` | ❌ | `0` | 搜索重试次数 |
 | `max_query_plan` | ❌ | `10` | 复杂查询拆分维度数（建议 1~1000） |
+| `search_engine` | ❌ | `model` | 搜索后端：`model`（默认，通过 AI 模型）或 `youcom`（You.com Search API 直接搜索） |
+| `youcom_api_key` | ❌ | - | You.com Search API 密钥（`search_engine=youcom` 时必需） |
+| `youcom_max_results` | ❌ | `10` | You.com 每次搜索返回的结果数 |
 
 ### 模型使用逻辑
 
@@ -259,6 +265,30 @@ graph TD
 "analysis_model_id": "MiniMax" 建议使用非思考模型，提升速度
 
 ```
+
+### 搜索后端配置
+
+`search_engine` 选项允许选择搜索后端：
+
+| 值 | 说明 |
+|---|---|
+| `model`（默认）| 通过配置的 AI 模型进行联网搜索 |
+| `youcom` | 直接调用 You.com Search API，无需 AI 模型 |
+
+**You.com Search API 配置**：
+
+```json
+{
+  "search_engine": "youcom",
+  "youcom_api_key": "YOUR-YOUCOM-API-KEY",
+  "youcom_max_results": 10
+}
+```
+
+- API 密钥获取：https://api.you.com
+- 免费层级：每天 100 次请求
+- 认证方式：`X-API-Key` 请求头
+- 当 `search_engine=youcom` 时，无需配置 `api_url`/`api_key`/`search_model_id`
 
 ### 提示词配置
 

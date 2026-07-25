@@ -40,6 +40,12 @@ pub struct ConfigFile {
     pub max_buffer_size: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_query_length: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub search_engine: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub youcom_api_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub youcom_max_results: Option<u32>,
 }
 
 fn default_timeout() -> u64 { 180 }

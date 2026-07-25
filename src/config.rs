@@ -49,6 +49,10 @@ pub struct AIConfig {
     // 请求限制配置（可通过 Web UI 修改）
     pub max_buffer_size: usize,
     pub max_query_length: usize,
+    // You.com Search API 配置
+    pub search_engine: String,           // "model" (default) or "youcom"
+    pub youcom_api_key: Option<String>,
+    pub youcom_max_results: u32,
 }
 
 impl std::fmt::Debug for AIConfig {
@@ -76,6 +80,9 @@ impl std::fmt::Debug for AIConfig {
             .field("http_session_timeout", &self.http_session_timeout)
             .field("max_buffer_size", &self.max_buffer_size)
             .field("max_query_length", &self.max_query_length)
+            .field("search_engine", &self.search_engine)
+            .field("youcom_api_key", &"***REDACTED***")
+            .field("youcom_max_results", &self.youcom_max_results)
             .finish()
     }
 }
@@ -106,6 +113,9 @@ impl From<ConfigFile> for AIConfig {
             http_session_timeout: 1800,
             max_buffer_size: config_file.max_buffer_size.unwrap_or(10 * 1024 * 1024),
             max_query_length: config_file.max_query_length.unwrap_or(10000),
+            search_engine: config_file.search_engine.unwrap_or_else(|| "model".into()),
+            youcom_api_key: config_file.youcom_api_key,
+            youcom_max_results: config_file.youcom_max_results.unwrap_or(10),
         }
     }
 }
@@ -229,7 +239,16 @@ impl AIConfig {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(10000); // 默认 10000 字符
-        
+
+        let search_engine = env::var("AI_SEARCH_ENGINE")
+            .unwrap_or_else(|_| "model".into());
+
+        let youcom_api_key = env::var("YOUCOM_API_KEY").ok();
+        let youcom_max_results = env::var("YOUCOM_MAX_RESULTS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10);
+
         let config = Self {
             api_url,
             api_key,
@@ -253,6 +272,9 @@ impl AIConfig {
             http_session_timeout,
             max_buffer_size,
             max_query_length,
+            search_engine,
+            youcom_api_key,
+            youcom_max_results,
         };
         
         config.validate()?;
@@ -319,7 +341,23 @@ impl AIConfig {
                 format!("最大查询长度必须在 100-100000 字符之间: {}", self.max_query_length)
             ));
         }
-        
+
+        // 验证 search_engine
+        if self.search_engine != "model" && self.search_engine != "youcom" {
+            return Err(AISearchError::Config(
+                format!("search_engine must be 'model' or 'youcom', got: {}", self.search_engine)
+            ));
+        }
+
+        // 验证 You.com 配置
+        if self.search_engine == "youcom" {
+            if self.youcom_api_key.as_ref().map(|k| k.is_empty()).unwrap_or(true) {
+                return Err(AISearchError::Config(
+                    "search_engine is 'youcom' but youcom_api_key is not set".into(),
+                ));
+            }
+        }
+
         Ok(())
     }
 }
